@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Asset Register with Export & Search</title>
+<!-- Include Chart.js library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Include libraries for exporting -->
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-docx-js/dist/html-docx.js"></script>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+  }
+  #controls {
+    margin-bottom: 20px;
+  }
+  input[type="text"] {
+    padding: 8px;
+    width: 200px;
+  }
+  button {
+    margin: 0 5px;
+    padding: 8px 12px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  th, td {
+    border: 1px solid #999;
+    padding: 8px;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 100;
+  }
+  th {
+    background-color: #f2f2f2;
+  }
+  input[type="text"], input[type="date"], input[type="number"], input[type="file"] {
+    width: 100%;
+    box-sizing: border-box;
+  }
+#searchInput {
+  width: 300px; /* shortened width for search field */
+  padding: 8px;
+} 
+  img {
+    max-width: 100px;
+    margin-top: 5px;
+    display: none;
+  }
+  /* Export Buttons */
+
+  #saveExcelBtn {
+    background-color: green;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+
+  /* Save Data Button */
+  #saveDataBtn {
+    background-color: purple;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  /* Asset List View as table */
+#assetListView {
+  margin-top: 30px;
+  height: 310px; /* your desired height */
+  overflow-y: auto;
+  border: 5px solid #ccc; /* optional */
+  padding: 0;
+}
+
+/* Make the table header sticky */
+#assetListTable thead {
+  position: sticky;
+  top: 0;
+  background-color: #e0e0e0; /* match your header background */
+  z-index: 1;
+}
+
+/* Make the totals row sticky at the bottom */
+#assetListTable tfoot {
+  position: sticky;
+  bottom: 0;
+  background-color: #f9f9f9; /* or match your footer background */
+  z-index: 1;
+}
+  #assetListTable {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  #assetListTable th, #assetListTable td {
+    border: 1px solid #999;
+    padding: 8px;
+    font-size: 14px;
+  }
+  #assetListTable th {
+    background-color: #e0e0e0;
+  }
+  #assetListTable td img {
+    max-width: 60px;
+    max-height: 60px;
+    display: block;
+    border: 1px solid #999; /* optional border around images */
+  }
+  
+  
+#dashboardContainer {
+  position: relative;
+  background-image: url('Images/Dashboard.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  /* optional: add padding or height if needed */
+}
+
+/* Add overlay for lightening/fading effect */
+#dashboardContainer::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background-color: rgba(255, 255, 255, 0.8); /* white with 50% opacity */
+  z-index: 0; /* behind content */
+}
+
+/* Make sure children are above overlay */
+#dashboardContainer > * {
+  position: relative;
+  z-index: 1;
+}
+  
+  
+  
+  
+  
+  
+  
+  
+  
+</style>
+</head>
+<body>
+  
+   <h1 style="margin: 0; flex: 1; text-align: center; color: black;">COMMUNITY AFFAIRS ASSET REGISTER-2026</h1>
+
+<header style="
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  width: auto; 
+  padding: 4%; /* optional, for spacing */
+  background-image: url(Images/Ops%20core.JPG); /* your background image path */
+  background-size: cover; /* or 'contain' depending on your preference */
+  background-position: 10% 10%; /* center the background */
+  background-repeat: no-repeat;
+">
+
+  
+</header>
+  
+ 
+<br>
+
+<!-- Dashboard for total asset price per team -->
+
+  
+
+<!-- Add this button somewhere above the dashboard -->
+<button id="toggleDashboardBtn" onclick="toggleDashboard()">View Dashboard</button>
+  
+<div style="display: flex; gap: 50px;">
+  <h4>Total Assets Cost: <span id="totalAssetsValue">0</span></h4>
+  <h4>Total Asset Value: <span id="totalDepreciationValue">0</span></h4>
+</div>
+  
+  <br>
+  
+<!-- Wrap the dashboard in a container div -->
+<div id="dashboardContainer" style="display:none; margin-top:20px;">
+  <h3>Community Affairs Assets</h3>
+  <canvas id="teamAssetChart" width="50" height="10"></canvas>
+</div>  
+  
+<canvas id="teamAssetChart" width="50" height="10"></canvas>
+
+<div id="controls">
+  <input type="text" id="searchInput" placeholder="Search by Asset No. or Asset Name" onkeyup="searchTable()" />
+  <button id="saveExcelBtn" onclick="saveAsExcel()">Save as Excel</button>
+  <button id="saveDataBtn" onclick="saveData()">Save Data</button>
+  <button onclick="clearAll()">Clear All</button>
+  <button id="deleteBtn" onclick="deleteAsset()">Delete</button>
+<button id="exportPdfBtn" onclick="exportAssetDetailsAsPDF()">Export Asset Details as PDF</button>
+  
+  
+  
+</div>
+
+  
+<!-- Main data entry table -->
+<table id="assetTable">
+  <thead>
+   <!-- Inside the main data entry table header -->
+<tr>
+  <th>Asset No.</th>
+  <th>Asset Name</th>
+  <th>Description</th>
+  <th>Size</th>
+  <th>Color</th>
+  <th>Quantity</th>
+  <th>Price</th>
+  <th>Store Purchased</th>
+  <th>Valuation Date</th>
+  <th>Depreciation Value</th>
+  <th>Asset Condition</th> <!-- Changed -->
+  <th>Current Location</th>
+  <th>Team</th> <!-- Changed -->
+  <th>Asset Image</th>
+</tr>
+  </thead>
+  <tbody>
+<!-- Data entry row -->
+<tr>
+  <td><input type="text" id="asset_no" /></td>
+  <td><input type="text" id="asset_name" /></td>
+  <td><input type="text" id="description" /></td>
+  <td><input type="text" id="size" /></td>
+  <td><input type="text" id="color" /></td>
+  <td><input type="number" id="quantity" /></td>
+  <td><input type="number" step="0.01" id="price" /></td>
+  <td><input type="text" id="store_purchased" /></td>
+  <td><input type="date" id="valuation_date" /></td>
+  <td><input type="number" step="0.01" id="depreciation_value" /></td>
+  <td>
+  <select id="asset_condition">
+    <option value="Excellent">Excellent</option>
+    <option value="Very good">Very good</option>
+    <option value="Good">Good</option>
+    <option value="Needs replacement">Needs replacement</option>
+  </select>
+</td>
+  <td><input type="text" id="current_location" /></td>
+  <td>
+  <select id="team">
+    <option value="Admin">Admin</option>
+    <option value="SIMU">SIMU</option>
+    <option value="Agriculture">Agriculture</option>
+    <option value="Projects">Projects</option>
+    <option value="Lands">Lands</option>
+    <option value="Community Engagement">Community Engagement</option>
+  </select>
+</td>
+  <!-- Asset Image upload and preview -->
+  <td>
+    <input type="file" accept="image/*" onchange="previewImage(this, 'assetImagePreview')" />
+    <img id="assetImagePreview" src="" alt="Preview" style="display:none; max-width:100px;"/>
+  </td>
+</tr>
+  </tbody>
+  <tfoot>
+
+  </tfoot>
+</table>
+
+<h3>DEPARTMENT ASSETS</h3>
+<div id="assetListView">
+<table id="assetListTable">
+  <thead>
+    <tr>
+      <th>Asset No.</th>
+      <th>Name</th>
+      <th>Description</th>
+      <th>Size</th>
+      <th>Color</th>
+      <th>Quantity</th>
+      <th>Price</th>
+      <th>Store</th>
+      <th>Valuation Date</th>
+      <th>Depreciation Value</th>
+      <th>Asset Condition</th>
+      <th>Current location</th>
+      <th>Team</th>
+      <th>Photo</th>
+    </tr>
+  </thead>
+  <tbody id="assetListTbody"></tbody>
+  <tfoot>
+    <tr>
+      <th colspan="5">Total</th>
+      <th id="listTotalQuantity">0</th>
+      <th id="listTotalPrice">0</th>
+      <th colspan="2"></th>
+      <th id="listTotalDepreciation">0</th>
+      <th colspan="4"></th>
+    </tr>
+  </tfoot>
+</table>
+</div>
+  
+
+<script>
+  // Functions for exporting (unchanged)
+  function saveAsPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const table = document.getElementById('assetTable');
+    doc.html(table, {
+      callback: function (pdf) {
+        pdf.save('asset_register.pdf');
+      },
+      x: 10,
+      y: 10,
+      width: 180,
+      windowWidth: table.offsetWidth
+    });
+  }
+
+  
+  
+  
+  
+  function saveAsExcel() {
+    const wb = XLSX.utils.book_new();
+    const table = document.getElementById('assetListTable');
+    const ws = XLSX.utils.table_to_sheet(table);
+    XLSX.utils.book_append_sheet(wb, ws, "Assets");
+    XLSX.writeFile(wb, 'asset_register.xlsx');
+  }
+
+
+
+  // Assets array
+  let assetsArray = [];
+
+  // Hold reference to the chart
+  let teamChart;
+
+  // Load saved assets
+window.onload = function() {
+  const storedAssets = JSON.parse(localStorage.getItem('assets')) || [];
+  assetsArray = storedAssets; // initialize array
+  storedAssets.forEach(asset => addAssetToTable(asset));
+  updateTotals();
+  updateMainTableTotals();
+  updateTeamChart();
+  updateTotalAssets();
+  updateTotalDepreciation(); // Add this line
+};
+
+  
+  
+  
+  
+  
+  // Save current form data
+function saveData() {
+  const imgSrc = document.getElementById('assetImagePreview').src;
+  const assetNo = document.getElementById('asset_no').value.trim();
+
+  // Create asset object
+  const assetData = {
+    assetNo: assetNo,
+    assetName: document.getElementById('asset_name').value,
+    description: document.getElementById('description').value,
+    size: document.getElementById('size').value,
+    color: document.getElementById('color').value,
+    quantity: parseFloat(document.getElementById('quantity').value) || 0,
+    price: parseFloat(document.getElementById('price').value) || 0,
+    storePurchased: document.getElementById('store_purchased').value,
+    valuationDate: document.getElementById('valuation_date').value,
+    depreciationValue: parseFloat(document.getElementById('depreciation_value').value) || 0,
+    assetCondition: document.getElementById('asset_condition').value,
+    currentLocation: document.getElementById('current_location').value,
+    team: document.getElementById('team').value,
+    imageSrc: imgSrc
+  };
+
+  // Check if an asset with same Asset No. exists
+  const existingIndex = assetsArray.findIndex(asset => asset.assetNo.trim() === assetNo);
+  if (existingIndex !== -1) {
+    // Asset exists, update it
+    assetsArray[existingIndex] = assetData;
+    updateAssetInTable(existingIndex, assetData);
+  } else {
+    // Asset does not exist, add as new
+    assetsArray.push(assetData);
+    addAssetToTable(assetData);
+  }
+
+  // Save to local storage
+  localStorage.setItem('assets', JSON.stringify(assetsArray));
+
+  // Clear form
+  clearTextFields();
+  updateTotals();
+  updateMainTableTotals();
+  updateTeamChart(); // Update chart
+}
+
+// Function to update asset row in the list view table
+function updateAssetInTable(index, asset) {
+  const tbody = document.getElementById('assetListTbody');
+  const row = tbody.children[index]; // assuming order is maintained
+  if (row) {
+    const cells = row.children;
+    let i = 0;
+    for (const key in asset) {
+      if (key === 'imageSrc') {
+        const img = cells[i].querySelector('img');
+        if (img) {
+          img.src = asset[key];
+        } else {
+          const newImg = document.createElement('img');
+          newImg.src = asset[key];
+          cells[i].innerHTML = '';
+          cells[i].appendChild(newImg);
+        }
+      } else {
+        cells[i].textContent = asset[key];
+      }
+      i++;
+    }
+  }
+}
+
+// Add asset to list view table
+function addAssetToTable(asset) {
+  const tbody = document.getElementById('assetListTbody');
+  const row = document.createElement('tr');
+
+  for (const key in asset) {
+    const td = document.createElement('td');
+    if (key === 'imageSrc') {
+      const img = document.createElement('img');
+      img.src = asset[key];
+      td.appendChild(img);
+    } else {
+      td.textContent = asset[key];
+    }
+    row.appendChild(td);
+  }
+  tbody.appendChild(row);
+  updateTotals();
+}
+
+// Update totals in list view
+function updateTotals() {
+  let totalQty = 0, totalPrice = 0, totalDep = 0;
+  const tbody = document.querySelector('#assetListTbody');
+  Array.from(tbody.children).forEach(row => {
+    const cells = row.children;
+    const qty = parseFloat(cells[5].textContent) || 0;
+    const price = parseFloat(cells[6].textContent) || 0;
+    const dep = parseFloat(cells[9].textContent) || 0;
+    totalQty += qty;
+    totalPrice += price;
+    totalDep += dep;
+  });
+  document.getElementById('listTotalQuantity').textContent = totalQty;
+  document.getElementById('listTotalPrice').textContent = `PGK ${totalPrice.toLocaleString()}`;
+  document.getElementById('listTotalDepreciation').textContent = `PGK ${totalDep.toLocaleString()}`;
+}
+  
+  
+
+// Update totals in main table
+function updateMainTableTotals() {
+  const totalQty = parseFloat(document.getElementById('listTotalQuantity').textContent) || 0;
+  const totalPrice = parseFloat(document.getElementById('listTotalPrice').textContent) || 0;
+  const totalDep = parseFloat(document.getElementById('listTotalDepreciation').textContent) || 0;
+
+  // Assuming you have elements to show these totals elsewhere if needed
+  // For now, you can remove or update this as per your actual implementation
+}
+  
+  
+  
+  
+
+// Clear all input fields
+function clearTextFields() {
+  document.querySelectorAll('#assetTable input').forEach(input => {
+    input.value = '';
+  });
+  document.getElementById('asset_condition').value = 'Excellent';
+  document.getElementById('team').value = 'Admin';
+
+  const imgPreview = document.getElementById('assetImagePreview');
+  imgPreview.src = '';
+  imgPreview.style.display = 'none';
+}
+
+// Clear all data
+function clearAll() {
+  const confirmation = confirm("Are you sure you want to clear all Data from the storage?");
+  if (confirmation) {
+    const password = prompt("Enter password to confirm:");
+    if (password === "123") {
+      document.querySelectorAll('#assetTable input').forEach(input => input.value = '');
+      document.getElementById('assetImagePreview').style.display = 'none';
+      document.getElementById('assetImagePreview').src = '';
+      document.getElementById('assetListTbody').innerHTML = '';
+      localStorage.removeItem('assets');
+      updateTotals();
+      updateMainTableTotals();
+      updateTeamChart(); // Reset chart
+      alert("All data has been cleared.");
+    } else {
+      alert("Incorrect password. Data not cleared.");
+    }
+  }
+}
+  
+  
+  
+  
+
+// Search function
+function searchTable() {
+  const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+  const foundAsset = assetsArray.find(asset => 
+    asset.assetNo.toLowerCase() === query || 
+    asset.assetName.toLowerCase() === query
+  );
+
+  if (foundAsset) {
+    document.getElementById('asset_no').value = foundAsset.assetNo;
+    document.getElementById('asset_name').value = foundAsset.assetName;
+    document.getElementById('description').value = foundAsset.description;
+    document.getElementById('size').value = foundAsset.size;
+    document.getElementById('color').value = foundAsset.color;
+    document.getElementById('quantity').value = foundAsset.quantity;
+    document.getElementById('price').value = foundAsset.price;
+    document.getElementById('store_purchased').value = foundAsset.storePurchased;
+    document.getElementById('valuation_date').value = foundAsset.valuationDate;
+    document.getElementById('depreciation_value').value = foundAsset.depreciationValue;
+    document.getElementById('asset_condition').value = foundAsset.assetCondition;
+    document.getElementById('current_location').value = foundAsset.currentLocation;
+    document.getElementById('team').value = foundAsset.team;
+    const img = document.getElementById('assetImagePreview');
+    if (foundAsset.imageSrc) {
+      img.src = foundAsset.imageSrc;
+      img.style.display = 'block';
+    } else {
+      img.style.display = 'none';
+      img.src = '';
+    }
+    filterTableByTeam(foundAsset.team);
+  } else {
+    // if no exact match, check if query matches a team
+    const teamMatches = assetsArray.filter(asset => asset.team.toLowerCase().includes(query));
+    if (teamMatches.length > 0 && query !== '') {
+      filterTableByTeam(query);
+    } else {
+      clearTextFields();
+      populateAllAssets();
+    }
+  }
+}
+
+function filterTableByTeam(teamQuery) {
+  const tbody = document.getElementById('assetListTbody');
+  tbody.innerHTML = '';
+  const filteredAssets = assetsArray.filter(asset => 
+    asset.team.toLowerCase().includes(teamQuery.toLowerCase())
+  );
+  filteredAssets.forEach(asset => addAssetToTable(asset));
+  updateTotals();
+}
+
+function populateAllAssets() {
+  const tbody = document.getElementById('assetListTbody');
+  tbody.innerHTML = '';
+  assetsArray.forEach(asset => addAssetToTable(asset));
+  updateTotals();
+}
+
+// Preview image
+function previewImage(input, imgId) {
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = document.getElementById(imgId);
+    img.src = e.target.result;
+    img.style.display = 'block';
+  };
+  if (file) {
+    reader.readAsDataURL(file);
+  }
+}
+
+// Delete asset
+function deleteAsset() {
+  if (!confirm("Are you sure you want to delete the asset?")) return;
+  const password = prompt("Enter password:");
+  if (password !== "123") {
+    alert("Incorrect password. Asset not deleted.");
+    return;
+  }
+  const assetNo = document.getElementById('asset_no').value.trim();
+  if (!assetNo) {
+    alert("Please select an asset to delete.");
+    return;
+  }
+  const index = assetsArray.findIndex(asset => asset.assetNo.trim() === assetNo);
+  if (index === -1) {
+    alert("Asset not found.");
+    return;
+  }
+  assetsArray.splice(index, 1);
+  localStorage.setItem('assets', JSON.stringify(assetsArray));
+  document.getElementById('assetListTbody').removeChild(document.getElementById('assetListTbody').children[index]);
+  clearTextFields();
+  updateTotals();
+  updateMainTableTotals();
+  updateTeamChart(); // Update chart after deletion
+  alert("Asset deleted successfully.");
+}
+
+// Populate form when clicking on list
+document.getElementById('assetListTbody').addEventListener('click', function(e) {
+  const row = e.target.closest('tr');
+  if (!row) return;
+  const index = Array.from(row.parentNode.children).indexOf(row);
+  const asset = assetsArray[index];
+
+  document.getElementById('asset_no').value = asset.assetNo;
+  document.getElementById('asset_name').value = asset.assetName;
+  document.getElementById('description').value = asset.description;
+  document.getElementById('size').value = asset.size;
+  document.getElementById('color').value = asset.color;
+  document.getElementById('quantity').value = asset.quantity;
+  document.getElementById('price').value = asset.price;
+  document.getElementById('store_purchased').value = asset.storePurchased;
+  document.getElementById('valuation_date').value = asset.valuationDate;
+  document.getElementById('depreciation_value').value = asset.depreciationValue;
+  document.getElementById('asset_condition').value = asset.assetCondition;
+  document.getElementById('current_location').value = asset.currentLocation;
+  document.getElementById('team').value = asset.team;
+
+  const img = document.getElementById('assetImagePreview');
+  if (asset.imageSrc) {
+    img.src = asset.imageSrc;
+    img.style.display = 'block';
+  } else {
+    img.style.display = 'none';
+    img.src = '';
+  }
+});
+  
+  
+  
+  
+  
+
+// Function to update the chart with asset count included
+function updateTeamChart() {
+  const teamTotals = {};
+  const teamDepreciation = {};
+  const teamCounts = {};
+
+  assetsArray.forEach(asset => {
+    if (asset.price) {
+      // Sum total prices
+      teamTotals[asset.team] = (teamTotals[asset.team] || 0) + parseFloat(asset.price);
+      // Sum depreciation
+      teamDepreciation[asset.team] = (teamDepreciation[asset.team] || 0) + (parseFloat(asset.depreciationValue) || 0);
+      // Count assets
+      teamCounts[asset.team] = (teamCounts[asset.team] || 0) + 1;
+    }
+  });
+
+  const labels = Object.keys(teamTotals);
+  const totalPrices = Object.values(teamTotals);
+  const totalDepreciations = Object.values(teamDepreciation);
+  const assetCounts = Object.values(teamCounts);
+
+  if (teamChart) {
+    teamChart.destroy();
+  }
+
+  const ctx = document.getElementById('teamAssetChart').getContext('2d');
+
+  // Use mixed chart type: bars for total value and depreciation, line for count
+  teamChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Total Asset Cost',
+          data: totalPrices,
+          backgroundColor: 'rgba(128, 128, 128, 0.6)',
+          borderColor: 'rgba(75, 192, 192, 1)',
+          yAxisID: 'valueAxis'
+        },
+        {
+          type: 'bar',
+          label: 'Current Value',
+          data: totalDepreciations,
+          backgroundColor: 'rgba(0, 128, 0, 0.6)',
+          borderColor: 'rgba(255, 159, 64, 1)',
+          yAxisID: 'valueAxis'
+        },
+        {
+          type: 'line',
+          label: 'Total Asset',
+          data: assetCounts,
+          borderColor: 'rgba(153, 102, 255, 1)',
+          backgroundColor: 'rgba(153, 102, 255, 0.2)',
+          fill: false,
+          yAxisID: 'countAxis'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true },
+        title: {
+          display: true,
+          text: 'Total Asset Price, Depreciation, and Count per Team'
+        }
+      },
+      scales: {
+        valueAxis: {
+          type: 'linear',
+          position: 'left',
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: 'Value (PGK)'
+          }
+        },
+        countAxis: {
+          type: 'linear',
+          position: 'right',
+          beginAtZero: true,
+          grid: { drawOnChartArea: false },
+          title: {
+            display: true,
+            text: 'Asset Count'
+          }
+        }
+      }
+    }
+  });
+}
+  
+  
+  
+  
+  
+  ///Dashboard
+  function toggleDashboard() {
+  const btn = document.getElementById('toggleDashboardBtn');
+  const container = document.getElementById('dashboardContainer');
+
+  if (container.style.display === 'none') {
+    container.style.display = 'block';
+    btn.textContent = 'Hide Dashboard';
+    updateTeamChart(); // Make sure chart is rendered when shown
+  } else {
+    container.style.display = 'none';
+    btn.textContent = 'View Dashboard';
+  }
+}
+  
+   ///Dashboard
+  
+function updateTotalAssets() {
+  let total = 0;
+  assetsArray.forEach(asset => {
+    total += parseFloat(asset.price) || 0;
+  });
+  document.getElementById('totalAssetsValue').textContent = `PGK ${total.toLocaleString()}`;
+}
+  
+   ///Dashboard  
+function updateTotalDepreciation() {
+  let totalDepreciation = 0;
+  assetsArray.forEach(asset => {
+    totalDepreciation += parseFloat(asset.depreciationValue) || 0;
+  });
+  document.getElementById('totalDepreciationValue').textContent = `PGK ${totalDepreciation.toLocaleString()}`;
+}  
+  
+  
+  
+  
+  
+function exportAssetDetailsAsPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  // Get team name from the form
+  const teamName = document.getElementById('team').value || 'Team';
+
+  // Create the title
+  const titleText = teamName + ' Asset Profile';
+
+  // Set style for title: blue, larger font
+  doc.setFontSize(16);
+  doc.setTextColor(0, 0, 255); // blue
+  // Center the title on the page width (210mm for A4)
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const titleX = pageWidth / 2;
+  // Add the title centered
+  doc.text(titleText, titleX, 20, { align: 'center' });
+
+  // Reset font color to black for details
+  doc.setTextColor(0, 0, 0);
+  // Optional: set font size back if needed
+  doc.setFontSize(12);
+
+  // Gather asset details
+  const assetDetails = [
+    { label: 'Asset No.', value: document.getElementById('asset_no').value },
+    { label: 'Asset Name', value: document.getElementById('asset_name').value },
+    { label: 'Description', value: document.getElementById('description').value },
+    { label: 'Size', value: document.getElementById('size').value },
+    { label: 'Color', value: document.getElementById('color').value },
+    { label: 'Quantity', value: document.getElementById('quantity').value },
+    { label: 'Price', value: document.getElementById('price').value },
+    { label: 'Store Purchased', value: document.getElementById('store_purchased').value },
+    { label: 'Valuation Date', value: document.getElementById('valuation_date').value },
+    { label: 'Depreciation Value', value: document.getElementById('depreciation_value').value },
+    { label: 'Asset Condition', value: document.getElementById('asset_condition').value },
+    { label: 'Current Location', value: document.getElementById('current_location').value },
+    { label: 'Team', value: document.getElementById('team').value },
+  ];
+
+  let y = 30; // start lower after title
+
+  // Add details with bold labels
+  assetDetails.forEach(detail => {
+    // Set bold font for label
+    doc.setFont(undefined, 'bold');
+    doc.text(`${detail.label}:`, 5, y);
+    // Set normal font for value
+    doc.setFont(undefined, 'normal');
+    const labelWidth = doc.getTextWidth(`${detail.label}: `);
+    doc.text(`${detail.value}`, 10 + labelWidth, y);
+    y += 10;
+  });
+
+  // Add image if available
+  const imgSrc = document.getElementById('assetImagePreview').src;
+  if (imgSrc && imgSrc.startsWith('data')) {
+    const imgWidth = 50;
+    const imgHeight = 50;
+    doc.addImage(imgSrc, 'JPEG', 10, y + 10, imgWidth, imgHeight);
+  }
+
+  // Save the PDF
+  const assetNo = document.getElementById('asset_no').value || 'Asset';
+  doc.save(`AssetDetails_${assetNo}.pdf`);
+}
+  
+  
+  
+  
+</script>
+</body>
+</html>
